@@ -1,31 +1,42 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { AnalysisResult, TravelContext, ItineraryDay } from "./types";
-
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+import { AnalysisResult, TravelContext, ItineraryDay } from "./types.ts";
 
 /**
- * Analyzes video snapshots.
- * Uses strict sentence formatting and daily summaries.
+ * Initializes the AI client securely.
+ */
+const getAIClient = () => {
+  // Defensive check for process global in browser environments
+  const apiKey = typeof process !== 'undefined' ? process.env.API_KEY : (window as any).API_KEY;
+  if (!apiKey) {
+    throw new Error("API_KEY environment variable is not configured. Please add it to your environment settings.");
+  }
+  return new GoogleGenAI({ apiKey });
+};
+
+/**
+ * Analyzes video snapshots to generate a narrative-driven travel itinerary.
  */
 export async function analyzeVideoContext(
   base64Frames: string[], 
   persona: string = 'balanced',
   budget: string = 'budget'
 ): Promise<AnalysisResult> {
+  const ai = getAIClient();
   const modelName = "gemini-3-flash-preview";
   
   const userContent = `
-    Analyze these video frames. 
+    Analyze these video snapshots to create a travel narrative.
     Traveler Persona: ${persona}
     Budget Strategy: ${budget}
     
-    1. Identify city/country.
-    2. Create a 3-day itinerary using ONLY FULL DESCRIPTIVE SENTENCES.
-    3. For EACH DAY, provide a 2-sentence "summary" that captures the essence of that day's plans.
-    4. Provide 5 final "tripHighlights" as complete, engaging sentences.
+    EXPECTED TASKS:
+    1. Identify the specific City and Country.
+    2. Create a 3-day itinerary. Every activity title and description MUST be written as a full, evocative sentence.
+    3. For EACH DAY, provide a "summary" which is exactly two long, descriptive sentences capturing the day's vibe and theme.
+    4. Provide 5 final "tripHighlights" as complete, engaging sentences summarizing the highlights of the identified destination.
     
-    Return ONLY JSON. No markdown backticks.
+    FORMATTING: Return ONLY a raw JSON object. Use professional travel journalism style.
   `;
 
   const imageParts = base64Frames.map(data => ({
@@ -45,11 +56,12 @@ export async function analyzeVideoContext(
         ]
       },
       config: {
-        systemInstruction: "You are a professional travel journalist. Write in an evocative, polished style using full sentences. Ensure all day summaries and activity descriptions are cohesive narratives. Use Google Search to verify specific landmarks and local favorites.",
+        systemInstruction: "You are an elite travel concierge. Your writing is polished, fluid, and uses full sentences. Avoid bullet points or fragments in descriptions. Verify all landmarks using Google Search to ensure accuracy for the identified destination.",
         responseMimeType: "application/json",
         tools: [{ googleSearch: {} }],
         responseSchema: {
           type: Type.OBJECT,
+          required: ["context", "itinerary", "tripHighlights"],
           properties: {
             context: {
               type: Type.OBJECT,
@@ -67,7 +79,7 @@ export async function analyzeVideoContext(
                 properties: {
                   day: { type: Type.NUMBER },
                   title: { type: Type.STRING },
-                  summary: { type: Type.STRING, description: "A two-sentence narrative summary of the day's theme." },
+                  summary: { type: Type.STRING },
                   activities: {
                     type: Type.ARRAY,
                     items: {
@@ -85,15 +97,14 @@ export async function analyzeVideoContext(
             },
             tripHighlights: {
               type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description: "5 executive summary points in full sentences."
+              items: { type: Type.STRING }
             }
           }
         }
       }
     });
 
-    const rawText = (response.text || "{}").trim();
+    const rawText = response.text || "{}";
     
     let jsonResult;
     try {
@@ -101,13 +112,13 @@ export async function analyzeVideoContext(
       const jsonString = match ? match[0] : rawText;
       jsonResult = JSON.parse(jsonString);
     } catch (e) {
-      console.error("JSON Parsing failed. Raw response:", rawText);
-      throw new Error("The AI response was malformed. Please try a different video.");
+      console.error("AI response failed to parse:", rawText);
+      throw new Error("The AI response was invalid. Please try a different video clip.");
     }
 
     const finalResult: AnalysisResult = {
       context: {
-        destination: jsonResult?.context?.destination || "Unknown Destination",
+        destination: jsonResult?.context?.destination || "Discovering...",
         activities: Array.isArray(jsonResult?.context?.activities) ? jsonResult.context.activities : [],
         mood: jsonResult?.context?.mood || "Authentic",
         estimatedBudget: budget,
@@ -116,11 +127,11 @@ export async function analyzeVideoContext(
       itinerary: (jsonResult?.itinerary || []).map((day: any) => ({
         day: day.day || 1,
         title: day.title || "Daily Discovery",
-        summary: day.summary || "Embark on a unique exploration of local culture and landmarks.",
+        summary: day.summary || "Explore the hidden charm and local favorites of this breathtaking destination.",
         activities: (day.activities || []).map((a: any) => ({
           time: a.time || "Morning",
-          activity: a.activity || "Sightseeing",
-          description: a.description || "Take a moment to enjoy the beautiful scenery around you.",
+          activity: a.activity || "Explore",
+          description: a.description || "Begin your journey by immersing yourself in the local atmosphere.",
           location: a.location || ""
         }))
       })),
@@ -138,9 +149,10 @@ export async function analyzeVideoContext(
 
     return finalResult;
   } catch (error: any) {
-    console.error("Gemini API error:", error);
-    if (error.status === 500 || error.message?.includes("500") || error.message?.includes("fetch")) {
-      throw new Error("Connection failed. The video payload might be too large; please try a shorter 5-10 second clip.");
+    console.error("Gemini Service Error:", error);
+    const msg = error.message || "";
+    if (msg.includes("500") || msg.includes("fetch")) {
+      throw new Error("Connection failed or timed out. Please try a shorter video clip (approx. 5-10 seconds).");
     }
     throw error;
   }
