@@ -1,18 +1,6 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { AnalysisResult, TravelContext, ItineraryDay } from "./types.ts";
-
-/**
- * Initializes the AI client securely.
- */
-const getAIClient = () => {
-  // Defensive check for process global in browser environments
-  const apiKey = typeof process !== 'undefined' ? process.env.API_KEY : (window as any).API_KEY;
-  if (!apiKey) {
-    throw new Error("API_KEY environment variable is not configured. Please add it to your environment settings.");
-  }
-  return new GoogleGenAI({ apiKey });
-};
+import { AnalysisResult } from "./types.ts";
 
 /**
  * Analyzes video snapshots to generate a narrative-driven travel itinerary.
@@ -22,7 +10,8 @@ export async function analyzeVideoContext(
   persona: string = 'balanced',
   budget: string = 'budget'
 ): Promise<AnalysisResult> {
-  const ai = getAIClient();
+  // Accessing API_KEY from the environment
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const modelName = "gemini-3-flash-preview";
   
   const userContent = `
@@ -151,8 +140,11 @@ export async function analyzeVideoContext(
   } catch (error: any) {
     console.error("Gemini Service Error:", error);
     const msg = error.message || "";
+    if (msg.includes("API key") || msg.includes("403")) {
+      throw new Error("The API key is missing or invalid in your project's environment variables.");
+    }
     if (msg.includes("500") || msg.includes("fetch")) {
-      throw new Error("Connection failed or timed out. Please try a shorter video clip (approx. 5-10 seconds).");
+      throw new Error("Connection failed or timed out. Please try a shorter video clip.");
     }
     throw error;
   }
