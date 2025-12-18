@@ -1,0 +1,7 @@
+{
+  "name": "Rahee AI - Video to Itinerary",
+  "description": "An AI-powered travel companion that analyzes your travel videos to identify destinations and moods, then generates personalized, grounded itineraries.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
