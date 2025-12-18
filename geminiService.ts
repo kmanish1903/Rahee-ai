@@ -6,7 +6,7 @@ const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 /**
  * Analyzes video snapshots.
- * Uses a simplified prompt structure to avoid 500 timeout errors on the proxy.
+ * Uses strict sentence formatting and daily summaries.
  */
 export async function analyzeVideoContext(
   base64Frames: string[], 
@@ -21,10 +21,11 @@ export async function analyzeVideoContext(
     Budget Strategy: ${budget}
     
     1. Identify city/country.
-    2. Create a 3-day itinerary with verified places.
-    3. PROVIDE A FINAL EXECUTIVE SUMMARY of the trip in 5 key bullet points (tripHighlights).
+    2. Create a 3-day itinerary using ONLY FULL DESCRIPTIVE SENTENCES.
+    3. For EACH DAY, provide a 2-sentence "summary" that captures the essence of that day's plans.
+    4. Provide 5 final "tripHighlights" as complete, engaging sentences.
     
-    Return ONLY JSON.
+    Return ONLY JSON. No markdown backticks.
   `;
 
   const imageParts = base64Frames.map(data => ({
@@ -44,7 +45,7 @@ export async function analyzeVideoContext(
         ]
       },
       config: {
-        systemInstruction: "You are a travel expert. Create a personalized itinerary and a final summary. Always use real places confirmed via search. Use the provided JSON schema.",
+        systemInstruction: "You are a professional travel journalist. Write in an evocative, polished style using full sentences. Ensure all day summaries and activity descriptions are cohesive narratives. Use Google Search to verify specific landmarks and local favorites.",
         responseMimeType: "application/json",
         tools: [{ googleSearch: {} }],
         responseSchema: {
@@ -66,6 +67,7 @@ export async function analyzeVideoContext(
                 properties: {
                   day: { type: Type.NUMBER },
                   title: { type: Type.STRING },
+                  summary: { type: Type.STRING, description: "A two-sentence narrative summary of the day's theme." },
                   activities: {
                     type: Type.ARRAY,
                     items: {
@@ -84,14 +86,14 @@ export async function analyzeVideoContext(
             tripHighlights: {
               type: Type.ARRAY,
               items: { type: Type.STRING },
-              description: "5 key summary points about the entire trip experience."
+              description: "5 executive summary points in full sentences."
             }
           }
         }
       }
     });
 
-    const rawText = response.text || "{}";
+    const rawText = (response.text || "{}").trim();
     
     let jsonResult;
     try {
@@ -99,25 +101,26 @@ export async function analyzeVideoContext(
       const jsonString = match ? match[0] : rawText;
       jsonResult = JSON.parse(jsonString);
     } catch (e) {
-      console.error("JSON Parsing failed:", rawText);
-      throw new Error("Could not parse itinerary data.");
+      console.error("JSON Parsing failed. Raw response:", rawText);
+      throw new Error("The AI response was malformed. Please try a different video.");
     }
 
     const finalResult: AnalysisResult = {
       context: {
-        destination: jsonResult?.context?.destination || "Unknown Location",
+        destination: jsonResult?.context?.destination || "Unknown Destination",
         activities: Array.isArray(jsonResult?.context?.activities) ? jsonResult.context.activities : [],
-        mood: jsonResult?.context?.mood || "Adventurous",
+        mood: jsonResult?.context?.mood || "Authentic",
         estimatedBudget: budget,
         landscapeType: jsonResult?.context?.landscapeType || "Scenic"
       },
       itinerary: (jsonResult?.itinerary || []).map((day: any) => ({
         day: day.day || 1,
         title: day.title || "Daily Discovery",
+        summary: day.summary || "Embark on a unique exploration of local culture and landmarks.",
         activities: (day.activities || []).map((a: any) => ({
-          time: a.time || "Daytime",
-          activity: a.activity || "Explore",
-          description: a.description || "Enjoy the local sights.",
+          time: a.time || "Morning",
+          activity: a.activity || "Sightseeing",
+          description: a.description || "Take a moment to enjoy the beautiful scenery around you.",
           location: a.location || ""
         }))
       })),
@@ -136,8 +139,8 @@ export async function analyzeVideoContext(
     return finalResult;
   } catch (error: any) {
     console.error("Gemini API error:", error);
-    if (error.status === 500 || error.message?.includes("500")) {
-      throw new Error("Service timed out. Please try again with a shorter video.");
+    if (error.status === 500 || error.message?.includes("500") || error.message?.includes("fetch")) {
+      throw new Error("Connection failed. The video payload might be too large; please try a shorter 5-10 second clip.");
     }
     throw error;
   }

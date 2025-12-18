@@ -10,6 +10,7 @@ export interface TravelContext {
 export interface ItineraryDay {
   day: number;
   title: string;
+  summary: string; // Narrative summary for the day
   activities: {
     time: string;
     activity: string;
@@ -27,7 +28,7 @@ export interface AnalysisResult {
   context: TravelContext;
   itinerary: ItineraryDay[];
   sources: GroundingSource[];
-  tripHighlights: string[]; // New field for the final summary points
+  tripHighlights: string[]; 
 }
 
 export enum AppState {

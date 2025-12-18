@@ -9,10 +9,9 @@ import {
   VideoCameraIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
-  AdjustmentsHorizontalIcon,
   GlobeAltIcon,
-  ListBulletIcon,
-  ArrowRightCircleIcon
+  InformationCircleIcon,
+  ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 
 const App: React.FC = () => {
@@ -30,17 +29,18 @@ const App: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return [];
 
-    const TARGET_WIDTH = 256;
+    // MINIMAL: 224px width for maximum stability and speed
+    const TARGET_WIDTH = 224;
     const scale = TARGET_WIDTH / (video.videoWidth || 1);
     canvas.width = TARGET_WIDTH;
     canvas.height = (video.videoHeight || 1) * scale;
 
     const frames: string[] = [];
-    const capturePoints = [0.2, 0.6];
+    const capturePoints = [0.25, 0.75];
 
     for (let i = 0; i < capturePoints.length; i++) {
       const pos = capturePoints[i];
-      setProgressMessage(`Capturing scene ${i + 1}/2...`);
+      setProgressMessage(`Analyzing clip marker ${i + 1}/2...`);
       
       video.currentTime = (video.duration || 0) * pos;
       
@@ -50,12 +50,13 @@ const App: React.FC = () => {
           resolve(null);
         };
         video.addEventListener('seeked', onSeek);
-        setTimeout(onSeek, 3000);
+        setTimeout(onSeek, 4000); // Increased seek timeout
       });
 
-      await new Promise(r => setTimeout(r, 200));
+      await new Promise(r => setTimeout(r, 300));
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const base64 = canvas.toDataURL('image/jpeg', 0.3).split(',')[1];
+      // ULTRA LOW: 0.15 quality to prevent 500 errors
+      const base64 = canvas.toDataURL('image/jpeg', 0.15).split(',')[1];
       frames.push(base64);
     }
     return frames;
@@ -67,7 +68,7 @@ const App: React.FC = () => {
 
     try {
       setState(AppState.UPLOADING);
-      setProgressMessage("Preparing footage...");
+      setProgressMessage("Initializing Rahee Engine...");
       const url = URL.createObjectURL(file);
       setVideoUrl(url);
       
@@ -81,8 +82,8 @@ const App: React.FC = () => {
 
       await new Promise((resolve, reject) => {
         hiddenVideo.onloadedmetadata = () => resolve(null);
-        hiddenVideo.onerror = () => reject(new Error("Video format not supported."));
-        setTimeout(() => reject(new Error("Timeout initializing video.")), 15000);
+        hiddenVideo.onerror = () => reject(new Error("Format error. Try an MP4."));
+        setTimeout(() => reject(new Error("Video load timeout.")), 20000);
       });
 
       setState(AppState.ANALYZING);
@@ -90,14 +91,14 @@ const App: React.FC = () => {
       document.body.removeChild(hiddenVideo);
 
       setState(AppState.GENERATING);
-      setProgressMessage(`Curating your ${persona} trip...`);
+      setProgressMessage(`Narrating your ${persona} adventure...`);
       const analysis = await analyzeVideoContext(frames, persona, budget);
       
       setResult(analysis);
       setState(AppState.COMPLETED);
     } catch (err: any) {
-      console.error("Workflow Error:", err);
-      setError(err.message || 'Server timeout. Please try again.');
+      console.error("Rahee Error:", err);
+      setError(err.message || 'The AI service is currently busy. Please try a shorter video.');
       setState(AppState.ERROR);
     }
   };
@@ -111,56 +112,58 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-indigo-100">
+    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-indigo-100 antialiased">
       <nav className="sticky top-0 z-50 glass-morphism border-b border-slate-200 px-6 h-16 flex items-center justify-between">
         <div className="flex items-center gap-2 cursor-pointer" onClick={reset}>
-          <div className="bg-indigo-600 p-2 rounded-lg shadow-lg">
+          <div className="bg-indigo-600 p-1.5 rounded-lg">
             <GlobeAltIcon className="w-5 h-5 text-white" />
           </div>
-          <span className="text-xl font-bold tracking-tight text-slate-900">RAHEE AI</span>
+          <span className="text-xl font-bold tracking-tight">RAHEE AI</span>
         </div>
-        <button onClick={reset} className="text-xs font-bold text-slate-400 hover:text-indigo-600 transition-colors uppercase tracking-widest">
-          Start Over
+        <button onClick={reset} className="text-[10px] font-black text-slate-400 hover:text-indigo-600 uppercase tracking-widest transition-all">
+          New Search
         </button>
       </nav>
 
-      <main className="max-w-6xl mx-auto px-6 py-10">
+      <main className="max-w-6xl mx-auto px-6 py-12">
         {state === AppState.IDLE && (
-          <div className="max-w-3xl mx-auto text-center py-10">
-            <h1 className="text-6xl font-black text-slate-900 mb-6 leading-tight tracking-tighter">
-              Clips to <span className="text-indigo-600">Journeys.</span>
+          <div className="max-w-3xl mx-auto text-center py-12">
+            <h1 className="text-7xl font-black text-slate-900 mb-6 leading-[0.9] tracking-tighter">
+              Explore your <span className="text-indigo-600 italic">vision.</span>
             </h1>
-            <p className="text-lg text-slate-500 mb-12 font-medium">
-              Turn your travel videos into high-quality itineraries. Powered by AI to detect your destination and curate the perfect trip.
+            <p className="text-xl text-slate-500 mb-12 font-medium">
+              Upload a travel clip and we'll craft a narrative-driven itinerary using grounded AI intelligence.
             </p>
 
             <div className="grid md:grid-cols-2 gap-6 mb-12">
-              <div className="bg-white p-6 rounded-3xl text-left border border-slate-200 shadow-sm">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">Journey Style</p>
-                <div className="space-y-3">
+              <div className="bg-white p-8 rounded-[2rem] text-left border border-slate-200 shadow-sm">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-6">Trip Personalization</p>
+                <div className="space-y-4">
                   <select 
                     value={persona} 
                     onChange={(e) => setPersona(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    <option value="balanced">Balanced Explorer</option>
-                    <option value="thrill-seeker">Adventure Seeker</option>
-                    <option value="foodie">Culinary Tours</option>
-                    <option value="relaxed">Slow & Steady</option>
+                    <option value="balanced">Balanced Discovery</option>
+                    <option value="thrill-seeker">Action & Adventure</option>
+                    <option value="foodie">Culinary Explorer</option>
+                    <option value="relaxed">Relaxed Retreat</option>
                   </select>
                   <div className="flex bg-slate-100 rounded-xl p-1">
-                    <button onClick={() => setBudget('budget')} className={`flex-1 py-2 text-[10px] font-black rounded-lg transition-all ${budget === 'budget' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>SAVVY</button>
-                    <button onClick={() => setBudget('luxury')} className={`flex-1 py-2 text-[10px] font-black rounded-lg transition-all ${budget === 'luxury' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>LUXURY</button>
+                    <button onClick={() => setBudget('budget')} className={`flex-1 py-2 text-[10px] font-black rounded-lg transition-all ${budget === 'budget' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>SAVVY</button>
+                    <button onClick={() => setBudget('luxury')} className={`flex-1 py-2 text-[10px] font-black rounded-lg transition-all ${budget === 'luxury' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>LUXURY</button>
                   </div>
                 </div>
               </div>
 
-              <label className="cursor-pointer group">
+              <label className="cursor-pointer group relative overflow-hidden rounded-[2rem]">
                 <input type="file" className="hidden" accept="video/*" onChange={handleFileUpload} />
-                <div className="h-full flex flex-col items-center justify-center p-8 rounded-3xl bg-slate-900 shadow-xl group-hover:bg-slate-800 group-hover:scale-[1.02] transition-all">
-                  <VideoCameraIcon className="w-12 h-12 text-white mb-3" />
-                  <p className="text-white font-bold text-base">Upload Travel Clip</p>
-                  <p className="text-slate-400 text-xs mt-1">MP4 or MOV recommended</p>
+                <div className="h-full flex flex-col items-center justify-center p-8 bg-slate-900 group-hover:bg-slate-800 transition-all">
+                  <div className="bg-indigo-500 p-4 rounded-2xl mb-4 group-hover:scale-110 transition-transform">
+                    <CloudArrowUpIcon className="w-8 h-8 text-white" />
+                  </div>
+                  <p className="text-white font-black text-lg">Analyze Video</p>
+                  <p className="text-slate-400 text-xs font-bold mt-1 uppercase tracking-widest">Supports MP4, MOV</p>
                 </div>
               </label>
             </div>
@@ -168,60 +171,71 @@ const App: React.FC = () => {
         )}
 
         {(state === AppState.UPLOADING || state === AppState.ANALYZING || state === AppState.GENERATING) && (
-          <div className="flex flex-col items-center justify-center py-32 text-center animate-in fade-in duration-500">
-            <div className="w-20 h-20 border-4 border-slate-200 border-t-indigo-600 rounded-full animate-spin mb-8" />
-            <h2 className="text-2xl font-black text-slate-900 mb-2">
-              {state === AppState.UPLOADING && "Processing Footage"}
+          <div className="flex flex-col items-center justify-center py-40 text-center">
+            <div className="w-24 h-24 border-4 border-slate-100 border-t-indigo-600 rounded-full animate-spin mb-10" />
+            <h2 className="text-3xl font-black text-slate-900 mb-2 tracking-tight">
+              {state === AppState.UPLOADING && "Uploading Clip"}
               {state === AppState.ANALYZING && "Identifying Scene"}
-              {state === AppState.GENERATING && "Crafting Itinerary"}
+              {state === AppState.GENERATING && "Writing Itinerary"}
             </h2>
-            <p className="text-indigo-600 font-bold text-xs uppercase tracking-widest animate-pulse">
-              {progressMessage}
-            </p>
+            <div className="bg-indigo-50 px-6 py-2 rounded-full">
+              <p className="text-indigo-600 font-black text-xs uppercase tracking-[0.2em] animate-pulse">
+                {progressMessage}
+              </p>
+            </div>
           </div>
         )}
 
         {state === AppState.ERROR && (
-          <div className="flex flex-col items-center py-24 text-center">
-            <ExclamationTriangleIcon className="w-16 h-16 text-red-500 mb-6" />
-            <h2 className="text-2xl font-black text-slate-900 mb-2">Request Failed</h2>
-            <p className="text-slate-500 mb-10 max-w-sm font-medium">{error}</p>
-            <button onClick={reset} className="bg-slate-900 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:bg-slate-800 transition-colors">
-              Try Again
+          <div className="flex flex-col items-center py-32 text-center animate-in zoom-in-95 duration-300">
+            <div className="p-6 bg-red-50 rounded-full mb-8">
+              <ExclamationTriangleIcon className="w-16 h-16 text-red-500" />
+            </div>
+            <h2 className="text-3xl font-black text-slate-900 mb-2">Process Interrupted</h2>
+            <p className="text-slate-500 mb-12 max-w-sm font-medium">{error}</p>
+            <button onClick={reset} className="bg-slate-900 text-white px-12 py-5 rounded-[2rem] font-black text-sm uppercase tracking-widest hover:shadow-2xl transition-all">
+              Try Another Clip
             </button>
           </div>
         )}
 
         {state === AppState.COMPLETED && result && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 animate-in fade-in slide-in-from-bottom-5 duration-700">
-            {/* Sidebar with Meta Data */}
-            <div className="lg:col-span-4 space-y-6">
-              <div className="bg-white p-8 rounded-[2.5rem] border border-slate-200 shadow-sm sticky top-24">
-                <h3 className="text-[10px] font-black text-indigo-600 uppercase tracking-widest mb-6 flex items-center gap-2">
-                  <SparklesIcon className="w-4 h-4" /> Destination Insights
-                </h3>
-                <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 animate-in fade-in slide-in-from-bottom-5 duration-1000">
+            {/* Sidebar Meta */}
+            <div className="lg:col-span-4 space-y-10">
+              <div className="bg-white p-10 rounded-[3rem] border border-slate-200 shadow-sm sticky top-24">
+                <div className="flex items-center gap-3 mb-10">
+                  <div className="bg-indigo-600 p-2 rounded-xl">
+                    <SparklesIcon className="w-5 h-5 text-white" />
+                  </div>
+                  <h3 className="text-[10px] font-black text-indigo-600 uppercase tracking-[0.4em]">Journal Meta</h3>
+                </div>
+                
+                <div className="space-y-10">
                   <div>
-                    <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Identified Location</p>
-                    <p className="text-2xl font-black text-slate-900 leading-tight">{result?.context?.destination}</p>
+                    <p className="text-[10px] font-black text-slate-400 uppercase mb-2">Destination</p>
+                    <p className="text-4xl font-black text-slate-900 leading-none tracking-tighter">{result?.context?.destination}</p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tight">{result?.context?.mood}</span>
-                    <span className="bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tight">{result?.context?.landscapeType}</span>
+
+                  <div className="flex gap-2">
+                    <div className="bg-slate-50 border border-slate-100 px-4 py-2 rounded-2xl text-[10px] font-black uppercase text-slate-600">{result?.context?.mood}</div>
+                    <div className="bg-slate-50 border border-slate-100 px-4 py-2 rounded-2xl text-[10px] font-black uppercase text-slate-600">{result?.context?.landscapeType}</div>
                   </div>
-                  <div className="pt-4 space-y-3">
-                    <p className="text-[10px] font-black text-slate-400 uppercase">Relevant Activities</p>
+
+                  <div>
+                    <p className="text-[10px] font-black text-slate-400 uppercase mb-4">Activities Found</p>
                     <div className="flex flex-wrap gap-2">
                       {(result?.context?.activities || []).map((act, i) => (
-                        <span key={i} className="bg-slate-50 border border-slate-200 text-slate-500 px-2.5 py-1 rounded-lg text-[10px] font-bold">
+                        <span key={i} className="bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-xl text-[10px] font-bold">
                           {act}
                         </span>
                       ))}
                     </div>
                   </div>
+
                   {videoUrl && (
                     <div className="pt-6">
-                      <div className="rounded-2xl overflow-hidden border border-slate-100 shadow-md aspect-[9/16] bg-black">
+                      <div className="rounded-[2rem] overflow-hidden border border-slate-200 shadow-lg bg-black aspect-[9/16]">
                         <video src={videoUrl} controls className="w-full h-full object-cover" />
                       </div>
                     </div>
@@ -230,48 +244,41 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            {/* Main Itinerary Content */}
-            <div className="lg:col-span-8 space-y-12">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-8">
-                <div>
-                  <h2 className="text-4xl font-black text-slate-900 tracking-tight">The Itinerary</h2>
-                  <p className="text-slate-400 text-sm font-medium mt-1">Custom {budget} plan generated for you.</p>
-                </div>
-                <div className="flex gap-2">
-                  <span className="bg-slate-900 text-white px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest">
-                    3 Days
-                  </span>
-                </div>
+            {/* Main Narrative */}
+            <div className="lg:col-span-8 space-y-20">
+              <div className="border-b border-slate-200 pb-12">
+                <h2 className="text-6xl font-black text-slate-900 tracking-tight mb-4">The Itinerary.</h2>
+                <p className="text-slate-500 text-lg font-medium">A {budget} exploration of {result?.context?.destination} for the {persona}.</p>
               </div>
 
-              <div className="space-y-16">
+              <div className="space-y-24">
                 {(result?.itinerary || []).map((day, dIdx) => (
-                  <div key={dIdx} className="relative pl-10">
+                  <div key={dIdx} className="relative pl-12">
                     <div className="absolute left-0 top-0 bottom-0 w-[1px] bg-slate-200" />
-                    <div className="absolute -left-2 top-0 w-4 h-4 bg-white border-2 border-indigo-600 rounded-full flex items-center justify-center shadow-sm">
-                      <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
-                    </div>
+                    <div className="absolute -left-2 top-0 w-4 h-4 bg-indigo-600 rounded-full shadow-lg shadow-indigo-200" />
                     
-                    <div className="mb-8">
-                      <h4 className="text-2xl font-black text-slate-900 flex items-center gap-3">
-                        Day {day.day}: <span className="text-indigo-600 italic">{day.title}</span>
-                      </h4>
+                    <div className="mb-12">
+                      <h4 className="text-[10px] font-black text-indigo-500 uppercase tracking-[0.5em] mb-3">Day {day.day}</h4>
+                      <h3 className="text-4xl font-black text-slate-900 tracking-tight mb-6">{day.title}</h3>
+                      <div className="bg-indigo-50 border-l-4 border-indigo-600 p-6 rounded-r-[2rem]">
+                        <p className="text-indigo-900 font-bold leading-relaxed">{day.summary}</p>
+                      </div>
                     </div>
 
-                    <div className="grid gap-6">
+                    <div className="space-y-8">
                       {(day?.activities || []).map((act, aIdx) => (
-                        <div key={aIdx} className="bg-white p-7 rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl hover:scale-[1.01] transition-all group">
-                          <div className="flex flex-col sm:flex-row justify-between items-start mb-4 gap-2">
-                            <span className="text-[11px] font-black text-indigo-500 uppercase bg-indigo-50 px-3 py-1 rounded-full group-hover:bg-indigo-600 group-hover:text-white transition-colors">{act.time}</span>
+                        <div key={aIdx} className="group bg-white p-8 rounded-[2.5rem] border border-slate-100 hover:border-indigo-200 hover:shadow-2xl hover:shadow-slate-200/50 transition-all">
+                          <div className="flex flex-col md:flex-row justify-between items-start mb-6 gap-4">
+                            <div className="bg-slate-900 text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">{act.time}</div>
                             {act.location && (
-                              <div className="flex items-center gap-1.5 bg-slate-50 px-3 py-1 rounded-xl border border-slate-100">
-                                <MapPinIcon className="w-4 h-4 text-slate-400" />
-                                <span className="text-[10px] font-bold text-slate-600 uppercase">{act.location}</span>
+                              <div className="flex items-center gap-2 bg-slate-50 px-4 py-1.5 rounded-2xl border border-slate-100">
+                                <MapPinIcon className="w-4 h-4 text-indigo-500" />
+                                <span className="text-[10px] font-black text-slate-600 uppercase tracking-tighter">{act.location}</span>
                               </div>
                             )}
                           </div>
-                          <h5 className="text-xl font-bold text-slate-800 mb-2 leading-tight">{act.activity}</h5>
-                          <p className="text-slate-500 text-base leading-relaxed">{act.description}</p>
+                          <h5 className="text-2xl font-black text-slate-800 mb-4 group-hover:text-indigo-600 transition-colors">{act.activity}</h5>
+                          <p className="text-slate-500 text-lg leading-relaxed font-medium">{act.description}</p>
                         </div>
                       ))}
                     </div>
@@ -279,25 +286,25 @@ const App: React.FC = () => {
                 ))}
               </div>
 
-              {/* TRIP SUMMARY SECTION - Executive Highlights */}
+              {/* TRIP SUMMARY - SENTENCES */}
               {result.tripHighlights && result.tripHighlights.length > 0 && (
-                <div className="pt-16 pb-12">
-                  <div className="bg-slate-900 text-white rounded-[2.5rem] p-10 shadow-2xl relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-8 opacity-10">
-                      <ListBulletIcon className="w-48 h-48 rotate-12" />
+                <div className="pt-24">
+                  <div className="bg-slate-900 text-white rounded-[3rem] p-12 shadow-2xl relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-12 opacity-5">
+                      <ChatBubbleLeftRightIcon className="w-64 h-64 rotate-12" />
                     </div>
                     <div className="relative z-10">
-                      <div className="flex items-center gap-3 mb-8">
-                        <div className="bg-indigo-500 p-2 rounded-xl">
-                          <SparklesIcon className="w-6 h-6 text-white" />
-                        </div>
-                        <h3 className="text-2xl font-black uppercase tracking-tight">Trip Highlights & Summary</h3>
-                      </div>
-                      <div className="grid gap-5">
+                      <h3 className="text-3xl font-black mb-10 tracking-tight flex items-center gap-4">
+                        <SparklesIcon className="w-8 h-8 text-indigo-400" />
+                        Executive Summary
+                      </h3>
+                      <div className="space-y-8">
                         {result.tripHighlights.map((point, pIdx) => (
-                          <div key={pIdx} className="flex items-start gap-4">
-                            <ArrowRightCircleIcon className="w-6 h-6 text-indigo-400 mt-0.5 flex-shrink-0" />
-                            <p className="text-lg font-medium text-slate-200 leading-snug">{point}</p>
+                          <div key={pIdx} className="flex gap-6 items-start">
+                            <div className="w-8 h-8 rounded-full bg-indigo-600/30 flex items-center justify-center flex-shrink-0 mt-1">
+                              <span className="text-xs font-black text-indigo-400">{pIdx + 1}</span>
+                            </div>
+                            <p className="text-xl font-bold text-slate-100 leading-tight">{point}</p>
                           </div>
                         ))}
                       </div>
@@ -307,19 +314,24 @@ const App: React.FC = () => {
               )}
 
               {result?.sources?.length > 0 && (
-                <div className="pt-10 border-t border-slate-200">
-                  <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-6">Grounding Sources (Web Search)</h5>
-                  <div className="flex flex-wrap gap-3">
+                <div className="pt-20 border-t border-slate-200">
+                  <div className="flex items-center gap-3 mb-10">
+                    <InformationCircleIcon className="w-5 h-5 text-slate-400" />
+                    <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em]">Intelligence Citations</h5>
+                  </div>
+                  <div className="flex flex-wrap gap-4">
                     {result.sources.map((src, i) => (
                       <a 
                         key={i} 
                         href={src.uri} 
                         target="_blank" 
                         rel="noopener" 
-                        className="text-[11px] font-bold text-indigo-600 bg-white px-4 py-2 rounded-2xl border border-slate-200 hover:border-indigo-400 hover:shadow-md transition-all flex items-center gap-2"
+                        className="group flex items-center gap-4 bg-white border border-slate-200 p-4 rounded-3xl hover:border-indigo-600 transition-all"
                       >
-                        <CheckCircleIcon className="w-4 h-4 text-emerald-500" />
-                        {src.title}
+                        <div className="p-2 bg-slate-50 rounded-xl group-hover:bg-indigo-50 transition-colors">
+                          <CheckCircleIcon className="w-5 h-5 text-emerald-500 group-hover:text-indigo-600" />
+                        </div>
+                        <span className="text-xs font-bold text-slate-600 group-hover:text-slate-900 transition-colors pr-4">{src.title}</span>
                       </a>
                     ))}
                   </div>
@@ -330,8 +342,8 @@ const App: React.FC = () => {
         )}
       </main>
 
-      <footer className="py-20 border-t border-slate-200 text-center">
-        <p className="text-[10px] font-black text-slate-300 uppercase tracking-[0.4em]">© 2024 Rahee Intelligence Engine</p>
+      <footer className="py-24 border-t border-slate-200 text-center">
+        <p className="text-[10px] font-black text-slate-300 uppercase tracking-[0.5em]">Powered by Rahee Intelligence Engine v2.5</p>
       </footer>
     </div>
   );
