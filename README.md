@@ -1,20 +1,27 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
 
-# Run and deploy your AI Studio app
+# Rahee AI – Video to Itinerary
 
-This contains everything you need to run your app locally.
+Rahee AI transforms travel inspiration into personalized, actionable itineraries.  
+Users can share travel videos, and the system intelligently understands the destination, mood, and activities to generate a customized travel plan.
 
-View your app in AI Studio: https://ai.studio/apps/drive/1lNF1qVjkC9TU_mi2VfxH8Grq1kYh3uAx
+---
 
-## Run Locally
+## 🚀 Run and Deploy Your AI Studio App
 
-**Prerequisites:**  Node.js
+This repository contains everything required to run the app locally and explore the Video-to-Itinerary flow.
 
+🔗 **View the app in AI Studio:**  
+https://ai.studio/apps/drive/1lNF1qVjkC9TU_mi2VfxH8Grq1kYh3uAx
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+---
+
+## 🖥️ Run Locally
+
+### Prerequisites
+- Node.js (v18+ recommended)
+
+### Steps
+
+1. Install dependencies  
+   ```bash
+   npm install
