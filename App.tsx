@@ -246,12 +246,12 @@ const App: React.FC = () => {
                     
                     <div className="mb-16">
                       <div className="flex items-center gap-4 mb-4">
-                        <span className="text-[10px] font-black text-indigo-600 uppercase tracking-[0.4em]">DAY {day.day}</span>
+                        <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-[0.4em]">DAY {day.day}</span>
                         <div className="h-px w-12 bg-indigo-100" />
                       </div>
-                      <h3 className="text-5xl font-black text-slate-900 tracking-tighter mb-8 uppercase">{day.title}</h3>
+                      <h3 className="text-5xl font-bold text-slate-900 tracking-tighter mb-8 uppercase">{day.title}</h3>
                       <div className="bg-white border-2 border-slate-100 p-10 rounded-[3rem] shadow-sm">
-                        <p className="text-slate-700 text-xl font-bold leading-relaxed italic">"{day.summary}"</p>
+                        <p className="text-slate-700 text-xl font-medium leading-relaxed italic">"{day.summary}"</p>
                       </div>
                     </div>
 
@@ -267,7 +267,7 @@ const App: React.FC = () => {
                               </div>
                             )}
                           </div>
-                          <h5 className="text-3xl font-black text-slate-800 mb-4 group-hover:text-indigo-600 transition-colors leading-tight">{act.activity}</h5>
+                          <h5 className="text-3xl font-bold text-slate-800 mb-4 group-hover:text-indigo-600 transition-colors leading-tight">{act.activity}</h5>
                           <p className="text-slate-500 text-xl leading-relaxed font-medium">{act.description}</p>
                         </div>
                       ))}
