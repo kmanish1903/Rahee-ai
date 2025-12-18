@@ -16,12 +16,15 @@ export async function analyzeVideoContext(
   const modelName = "gemini-3-flash-preview";
   
   const userContent = `
-    Based on these 2 video frames, identify the city/country.
-    Create a 3-day itinerary.
+    Analyze these video frames. 
     Traveler Persona: ${persona}
-    Budget: ${budget}
+    Budget Strategy: ${budget}
     
-    IMPORTANT: Provide only the JSON. Use real-world places.
+    1. Identify city/country.
+    2. Create a 3-day itinerary with verified places.
+    3. PROVIDE A FINAL EXECUTIVE SUMMARY of the trip in 5 key bullet points (tripHighlights).
+    
+    Return ONLY JSON.
   `;
 
   const imageParts = base64Frames.map(data => ({
@@ -41,7 +44,7 @@ export async function analyzeVideoContext(
         ]
       },
       config: {
-        systemInstruction: "You are a travel expert. Identify locations from images and return a JSON itinerary. Always use real places confirmed via search. Use the provided JSON schema.",
+        systemInstruction: "You are a travel expert. Create a personalized itinerary and a final summary. Always use real places confirmed via search. Use the provided JSON schema.",
         responseMimeType: "application/json",
         tools: [{ googleSearch: {} }],
         responseSchema: {
@@ -77,6 +80,11 @@ export async function analyzeVideoContext(
                   }
                 }
               }
+            },
+            tripHighlights: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+              description: "5 key summary points about the entire trip experience."
             }
           }
         }
@@ -87,7 +95,6 @@ export async function analyzeVideoContext(
     
     let jsonResult;
     try {
-      // Find JSON block even if model prepends text
       const match = rawText.match(/\{[\s\S]*\}/);
       const jsonString = match ? match[0] : rawText;
       jsonResult = JSON.parse(jsonString);
@@ -96,7 +103,6 @@ export async function analyzeVideoContext(
       throw new Error("Could not parse itinerary data.");
     }
 
-    // Defensive mapping to ensure UI consistency
     const finalResult: AnalysisResult = {
       context: {
         destination: jsonResult?.context?.destination || "Unknown Location",
@@ -115,10 +121,10 @@ export async function analyzeVideoContext(
           location: a.location || ""
         }))
       })),
+      tripHighlights: Array.isArray(jsonResult?.tripHighlights) ? jsonResult.tripHighlights : [],
       sources: []
     };
 
-    // Extract grounding URLs
     const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
     finalResult.sources = groundingChunks
       .filter((chunk: any) => chunk.web)
@@ -131,7 +137,7 @@ export async function analyzeVideoContext(
   } catch (error: any) {
     console.error("Gemini API error:", error);
     if (error.status === 500 || error.message?.includes("500")) {
-      throw new Error("The search service timed out. Try a shorter video.");
+      throw new Error("Service timed out. Please try again with a shorter video.");
     }
     throw error;
   }

@@ -27,6 +27,7 @@ export interface AnalysisResult {
   context: TravelContext;
   itinerary: ItineraryDay[];
   sources: GroundingSource[];
+  tripHighlights: string[]; // New field for the final summary points
 }
 
 export enum AppState {
